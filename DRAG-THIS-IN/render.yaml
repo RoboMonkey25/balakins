@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: balakins
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/ping
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TZ
+        value: Australia/Hobart

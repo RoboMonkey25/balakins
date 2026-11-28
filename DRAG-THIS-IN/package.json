@@ -1,0 +1,16 @@
+{
+  "name": "balakins-school",
+  "version": "1.0.0",
+  "description": "Balakins maths game with teacher accounts, homework and live brawls",
+  "main": "server.js",
+  "scripts": {
+    "start": "node start.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "8.18.3",
+    "pg": "^8.13.1"
+  }
+}
