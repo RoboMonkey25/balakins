@@ -515,6 +515,9 @@ body.school.loggedout .hud .pill,body.school.loggedout .sndb{display:none}
 .dq .choices .btn[disabled]{filter:grayscale(.5);opacity:.55}
 .dq .choices .btn.right[disabled],.dq .choices .btn.wrong[disabled]{filter:none;opacity:1}
 
+#brNames span.me{background:#ffe27a;border-color:#e6a91a}
+#brNames span.me b{background:#ff9a2e;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;margin-left:4px}
+
 </style>
 </head>
 <body>
@@ -1808,7 +1811,7 @@ BK.onHomework = async (hw, right, total, passed) => {
 function connectWS() {
   if (ws || !TOKEN || ROLE !== 'student') return;
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?token=' + encodeURIComponent(TOKEN));
-  ws.onopen = () => { wsBack = 1000; wsSend({ t: 'hello', sp: BK.buddyId() }); };
+  ws.onopen = () => { wsBack = 1000; wsSend({ t: 'hello', sp: BK.buddyId() }); if (Brawl.joined && Brawl.joined()) wsSend({ t: 'join', sp: BK.buddyId() }); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'refresh') refresh();
@@ -1816,7 +1819,11 @@ function connectWS() {
     else if (m.t === 'trade') { BK.toast(`${esc(m.from)} sent you a swap offer! Look in Trade.`); BK.beep(700, .08); Market.load(); }
     else if (!Duel.msg(m)) Brawl.msg(m);
   };
-  ws.onclose = () => { ws = null; if (ROLE === 'student') setTimeout(connectWS, wsBack = Math.min(15000, wsBack * 1.7)); };
+  ws.onclose = e => {
+    ws = null;
+    if (e && e.code === 4000) { BK.modal(`<h2 style="font-size:28px">Playing somewhere else?</h2><p>Your login was just opened in another tab or device, so this one stopped. Each player needs their own login.</p><div class="row"><button class="btn g" id="wsBackBtn">Play here instead</button></div>`); $('#wsBackBtn').onclick = () => { BK.closeModal(); connectWS(); }; return; }
+    if (ROLE === 'student') setTimeout(connectWS, wsBack = Math.min(15000, wsBack * 1.7));
+  };
 }
 function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 // ---------------- brawl client ----------------
@@ -1830,11 +1837,11 @@ const Brawl = (() => {
     $('#brJoin').hidden = joined; $('#brLeave').hidden = !joined;
     if (!joined) { $('#brStatus').textContent = BK.S.coins < 10 ? 'You need 10 coins to join. Do some maths first!' : 'Join to wait for classmates.'; $('#brNames').innerHTML = ''; }
   }
-  $('#brJoin').onclick = () => { if (BK.S.coins < 10) return BK.toast('You need 10 coins to join'); if (!ws) connectWS(); joined = true; wsSend({ t: 'join', sp: BK.buddyId() }); lobbyView(); $('#brStatus').textContent = 'Joining...'; };
+  $('#brJoin').onclick = async () => { if (BK.S.coins < 10) return BK.toast('You need 10 coins to join'); try { await flushSave(); } catch (e) { } if (!ws) connectWS(); joined = true; wsSend({ t: 'join', sp: BK.buddyId() }); lobbyView(); $('#brStatus').textContent = 'Joining...'; };
   $('#brLeave').onclick = () => { joined = false; wsSend({ t: 'leave' }); lobbyView(); };
   $('#brBack').onclick = () => { if (G && !G.over) return BK.toast('Finish the brawl first!'); if (joined) { joined = false; wsSend({ t: 'leave' }); } BK.go('home'); };
   function msg(m) {
-    if (m.t === 'lobby') { nextAt = m.nextAt; $('#brNames').innerHTML = m.names.map(n => `<span>${esc(n)}</span>`).join(''); tickLobby(m); clearInterval(lobbyT); lobbyT = setInterval(() => tickLobby(m), 500); }
+    if (m.t === 'lobby') { if (!joined) return; nextAt = m.nextAt; const me = STATE && STATE.sid; $('#brNames').innerHTML = (m.players || m.names.map(n => ({ name: n }))).map(p => `<span class="${p.sid === me ? 'me' : ''}">${esc(p.name)}${p.sid === me ? ' <b>YOU</b>' : ''}</span>`).join(''); tickLobby(m); clearInterval(lobbyT); lobbyT = setInterval(() => tickLobby(m), 500); }
     if (m.t === 'kicked') { joined = false; BK.toast(esc(m.why)); lobbyView(); }
     if (m.t === 'left') { joined = false; lobbyView(); }
     if (m.t === 'start') start(m);
@@ -1987,7 +1994,8 @@ const Brawl = (() => {
     $('#brAgain').onclick = () => { G = null; lobbyView(); }; $('#brHome').onclick = () => { G = null; BK.go('home'); };
     setTimeout(refresh, 600);
   }
-  return { msg, lobbyView, active: () => !!G };
+  setInterval(() => { if (joined && !G) wsSend({ t: 'join', sp: BK.buddyId() }); }, 2000);
+  return { msg, lobbyView, active: () => !!G, joined: () => joined && !G };
 })();
 // ---------------- shared helpers for pets moving between players ----------------
 const RAR_SUGGEST = { common: 50, rare: 250, epic: 1200, legendary: 8000 };

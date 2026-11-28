@@ -38,6 +38,7 @@ const uid = (n = 9) => crypto.randomBytes(n).toString('base64url');
 function newSession(o) { const t = uid(24); data.sessions[t] = { ...o, exp: Date.now() + 30 * 864e5 }; persist(); return t; }
 function session(req) { const t = (req.headers.authorization || '').replace('Bearer ', '') || new URL(req.url, 'http://x').searchParams.get('token'); const s = t && data.sessions[t]; if (!s || s.exp < Date.now()) return null; return { ...s, token: t }; }
 const tries = new Map();
+const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 function limited(ip) { const now = Date.now(), r = (tries.get(ip) || []).filter(t => now - t < 10 * 60e3); r.push(now); tries.set(ip, r); return r.length > 25; }
 // ---------- passcodes ----------
 const OBJECTS = ['axolotl', 'book', 'mango', 'rocket', 'pencil', 'comet', 'banana', 'tiger', 'panda', 'cactus', 'donut', 'robot', 'planet', 'kite', 'river', 'apple', 'cookie', 'dragon', 'guitar', 'lemon', 'maple', 'ocean', 'pizza', 'quokka', 'rainbow', 'sunflower', 'tractor', 'violin', 'waffle', 'yoyo', 'zebra', 'koala', 'wombat', 'pebble', 'cloud', 'star', 'button', 'noodle', 'muffin', 'puffin'];
@@ -78,14 +79,14 @@ const HTML = fs.existsSync(path.join(DIR, 'public', 'index.html')) ? path.join(D
 const routes = {
   'GET /api/ping': async () => ({ ok: true, school: true }),
   'POST /api/teacher/login': async (req, b) => {
-    if (limited(req.socket.remoteAddress)) return [429, { error: 'Too many tries. Wait a few minutes.' }];
+    if (limited(ipOf(req))) return [429, { error: 'Too many tries. Wait a few minutes.' }];
     const cfg = config.schools.find(s => { try { return checkPw(String(b.password || ''), s); } catch (e) { return false; } });
     if (!cfg) return [401, { error: 'That password is not right.' }];
     const sc = data.schools[cfg.id];
     return { token: newSession({ role: 'teacher', school: cfg.id }), school: sc.name, teacherName: sc.teacherName, tutorialDone: sc.tutorialDone };
   },
   'POST /api/student/login': async (req, b) => {
-    if (limited(req.socket.remoteAddress)) return [429, { error: 'Too many tries. Wait a few minutes.' }];
+    if (limited(ipOf(req))) return [429, { error: 'Too many tries. Wait a few minutes.' }];
     const f = findByCode(b.passcode); if (!f) return [401, { error: "That login didn't work. Check it with your teacher." }];
     f.st.lastSeen = Date.now(); persist();
     return { token: newSession({ role: 'student', school: f.sc.id, sid: f.st.sid }), name: f.st.name, school: f.sc.name };
@@ -184,8 +185,8 @@ const ARENA = arena();
 const inRect = (x, y, r, pad = 0) => x > r[0] - pad && x < r[0] + r[2] + pad && y > r[1] - pad && y < r[1] + r[3] + pad;
 const bushAt = (x, y) => ARENA.bushes.findIndex(b => inRect(x, y, b));
 function lobbyBroadcast(schoolId) {
-  const lob = lobbies.get(schoolId) || new Map(), names = [...lob.values()].map(p => p.name), nextAt = Math.ceil(Date.now() / ROUND) * ROUND;
-  for (const p of lob.values()) pushTo(p.sid, { t: 'lobby', waiting: lob.size, names, need: MIN_PLAYERS, nextAt, fee: FEE });
+  const lob = lobbies.get(schoolId) || new Map(), names = [...lob.values()].map(p => p.name), players = [...lob.values()].map(p => ({ sid: p.sid, name: p.name })), nextAt = Math.ceil(Date.now() / ROUND) * ROUND;
+  for (const p of lob.values()) pushTo(p.sid, { t: 'lobby', waiting: lob.size, names, players, need: MIN_PLAYERS, nextAt, fee: FEE });
 }
 function coinsOf(sc, st) { return ((st.save && st.save.coins) || 0) + st.pending.reduce((a, p) => a + p.amount, 0); }
 function credit(sc, st, amount, msg) { st.pending.push({ id: uid(6), amount, msg, at: Date.now() }); persist(); pushTo(st.sid, { t: 'refresh' }); }
@@ -194,8 +195,9 @@ setInterval(() => { // brawls start on every 30 s mark when 3+ classmates are wa
   const mark = Math.floor(Date.now() / ROUND), onMark = mark !== lastMark; lastMark = mark;
   for (const [schoolId, lob] of lobbies) {
     const sc = data.schools[schoolId];
-    for (const p of [...lob.values()]) { const st = sc.students[p.sid]; if (!st || !sockets.get(p.sid) || coinsOf(sc, st) < FEE) { lob.delete(p.sid); pushTo(p.sid, { t: 'kicked', why: 'You need 10 coins to join a brawl.' }); } }
-    if (onMark && lob.size >= MIN_PLAYERS) { const players = [...lob.values()].slice(0, MAX_PLAYERS); players.forEach(p => lob.delete(p.sid)); startMatch(schoolId, players); }
+    for (const p of [...lob.values()]) { const st = sc.students[p.sid]; if (!st || Date.now() - (p.seen || 0) > 7000) lob.delete(p.sid); }
+    if (onMark && lob.size >= MIN_PLAYERS) for (const p of [...lob.values()]) { const st = sc.students[p.sid]; if (coinsOf(sc, st) < FEE) { lob.delete(p.sid); pushTo(p.sid, { t: 'kicked', why: 'You need 10 coins to join a brawl.' }); } }
+    if (onMark && lob.size >= MIN_PLAYERS) { const players = [...lob.values()].slice(0, MAX_PLAYERS); players.forEach(p => lob.delete(p.sid)); try { startMatch(schoolId, players); } catch (e) { console.error('startMatch failed', e); players.forEach(p => { lob.set(p.sid, p); }); } }
     lobbyBroadcast(schoolId);
   }
 }, 1000);
@@ -277,7 +279,7 @@ setInterval(() => {
 wss.on('connection', (ws, req) => {
   const s = session(req); if (!s || s.role !== 'student') { ws.close(); return; }
   const sc = data.schools[s.school], st = sc.students[s.sid]; if (!st) { ws.close(); return; }
-  const old = sockets.get(s.sid); if (old && old !== ws) try { old.close(); } catch (e) { }
+  const old = sockets.get(s.sid); if (old && old !== ws) try { old.replaced = true; old.close(4000, 'opened somewhere else'); } catch (e) { }
   sockets.set(s.sid, ws); ws.sid = s.sid;
   ws.on('message', raw => {
     let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
@@ -287,7 +289,7 @@ wss.on('connection', (ws, req) => {
     if (msg.t === 'join') {
       if (ws.matchId || ws.duelId) return;
       if (coinsOf(sc, st) < FEE) return ws.send(JSON.stringify({ t: 'kicked', why: 'You need 10 coins to join a brawl.' }));
-      lob.set(s.sid, { sid: s.sid, name: st.name, sp: Number(msg.sp) || 0 }); lobbyBroadcast(s.school);
+      const had = lob.has(s.sid); lob.set(s.sid, { sid: s.sid, name: st.name, sp: Number(msg.sp) || 0, seen: Date.now() }); if (!had) lobbyBroadcast(s.school); else ws.send(JSON.stringify({ t: 'lobbyOk' }));
     } else if (msg.t === 'leave') { lob.delete(s.sid); lobbyBroadcast(s.school); ws.send(JSON.stringify({ t: 'left' })); }
     const m = ws.matchId && matches.get(ws.matchId), p = m && m.ps.get(s.sid);
     if (!p || !p.alive || m.over) return;
@@ -306,7 +308,7 @@ wss.on('connection', (ws, req) => {
       m.bullets.push({ kind: 'blast', owner: p.sid, target: best.sid, x: p.x, y: p.y - 20, ang: Math.atan2(best.y - p.y, best.x - p.x), vx: 0, vy: 0, life: 3.2, dmg: 45 });
     }
   });
-  ws.on('close', () => { if (sockets.get(s.sid) === ws) { sockets.delete(s.sid); duelDisconnect(s.sid); } const lob = lobbies.get(s.school); if (lob) { lob.delete(s.sid); lobbyBroadcast(s.school); } const m = ws.matchId && matches.get(ws.matchId); if (m) { const p = m.ps.get(s.sid); if (p && p.alive) { p.alive = false; p.hp = 0; m.ev.push({ k: 'out', who: p.name, by: 'leaving' }); } } });
+  ws.on('close', () => { if (sockets.get(s.sid) !== ws) return; /* a newer connection for this player took over: keep them in the lobby/match */ sockets.delete(s.sid); duelDisconnect(s.sid);  const m = ws.matchId && matches.get(ws.matchId); if (m) { const p = m.ps.get(s.sid); if (p && p.alive) { p.alive = false; p.hp = 0; m.ev.push({ k: 'out', who: p.name, by: 'leaving' }); } } });
 });
 // =====================================================================
 // Pet market, trades and 1v1 maths duels
