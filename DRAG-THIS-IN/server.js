@@ -213,7 +213,7 @@ function startMatch(schoolId, players) {
   for (const p of ps.values()) { const ws = sockets.get(p.sid); if (ws) ws.matchId = id; pushTo(p.sid, { t: 'start', you: p.sid, arena: ARENA, players: [...ps.values()].map(q => ({ id: q.sid, name: q.name, sp: q.sp })), pot: m.pot }); }
 }
 function genQuiz(sc, st) {
-  const yr = YEARS.find(y => y.id === String((st.save && st.save.year) || '3')) || YEARS[3], qs = [];
+  const yr = YEARS.find(y => y.id === String(st.year || (st.save && st.save.year) || '3')) || YEARS[3], qs = [];
   for (let i = 0; i < 5; i++) { const t = yr.topics[Math.floor(Math.random() * yr.topics.length)], q = t.g(); qs.push({ q: q.q, ch: q.ch.map(String), a: String(q.a), vis: q.vis || '' }); }
   return qs;
 }

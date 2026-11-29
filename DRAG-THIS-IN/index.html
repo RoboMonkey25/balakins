@@ -330,6 +330,12 @@ repeating-linear-gradient(45deg,#0000 0 18px,#ffffff0a 18px 36px),linear-gradien
 .combopop span{font-weight:900;font-size:18px}
 @keyframes cpop{0%{transform:translate(-50%,-50%) scale(.2)}12%{transform:translate(-50%,-50%) scale(1.12)}20%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
 .nowtag{font:900 11px Nunito,system-ui,sans-serif;background:#3fbf5a;color:#fff;border-radius:99px;padding:2px 8px;vertical-align:middle;white-space:nowrap}
+.pen .field{background:radial-gradient(ellipse at 50% 40%,transparent 55%,#0002 100%),repeating-linear-gradient(90deg,#7fd04e 0 70px,#76c847 70px 140px)!important;box-shadow:inset 0 8px 18px #0003}
+.pen.vip .field{background:radial-gradient(ellipse at 50% 40%,transparent 55%,#0003 100%),radial-gradient(circle at 30% 30%,#fff2 0 2%,transparent 3%) 0 0/90px 90px,repeating-linear-gradient(45deg,#8f5fe8 0 22px,#8455dd 22px 44px)!important}
+.bowl2{filter:drop-shadow(0 4px 0 #0002);transition:transform .15s}.bowl2:hover{transform:scale(1.06)}
+.eggcard::before{content:"";position:absolute;left:50%;top:16px;width:150px;height:150px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,#fff 0,#fff0 70%);pointer-events:none}
+.eggcard.epic::before{background:radial-gradient(circle,#d9b8ff 0,#fff0 70%)}.eggcard.legendary::before{background:radial-gradient(circle,#ffe27a 0,#fff0 70%)}.eggcard.rare::before{background:radial-gradient(circle,#bfe2ff 0,#fff0 70%)}
+.eggcard svg{position:relative;transition:transform .2s}.eggcard:hover svg{transform:rotate(-6deg) scale(1.06)}
 
 [hidden]{display:none!important}
 /* school mode: only the login screen until someone logs in (html.sm is set before anything draws) */
@@ -1242,11 +1248,26 @@ const EGGS = {
   streak: { name: 'Streak egg', cost: 0, odds: [65, 28, 7, 0], c: '#ffe0c8', s: '#ff7a2a' },
   super: { name: 'Super streak egg', cost: 0, odds: [0, 0, 70, 30], c: '#ffd6f0', s: '#ff4fa3' }
 };
+let EGGN = 0;
 function eggSVG(k, cls = '') {
-  const e = EGGS[k] || EGGS.common;
-  return `<svg viewBox="0 0 120 140" class="${cls}"><ellipse cx="60" cy="128" rx="36" ry="7" fill="#0002"/><path d="M60 8C30 8 12 58 12 84c0 28 22 46 48 46s48-18 48-46C108 58 90 8 60 8Z" fill="${e.c}" stroke="#1a1614" stroke-width="6"/>
-  <path d="M28 70q16-10 32 0t32 0" fill="none" stroke="${e.s}" stroke-width="9" stroke-linecap="round"/><circle cx="40" cy="44" r="7" fill="${e.s}"/><circle cx="78" cy="96" r="9" fill="${e.s}"/><circle cx="84" cy="50" r="5" fill="${e.s}"/><circle cx="38" cy="102" r="5" fill="${e.s}"/>
-  <path d="M42 24q-10 10-12 26" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/></svg>`;
+  const e = EGGS[k] || EGGS.common, id = 'eg' + (++EGGN), O = '#1a1614';
+  const P = {
+    common: ['#fffaf0', '#e9dfc7', `<path d="M14 78 l12 -9 12 9 12 -9 12 9 12 -9 12 9 12 -9 12 9" fill="none" stroke="#7cbf3f" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><circle cx="38" cy="44" r="6" fill="#a8d873"/><circle cx="84" cy="104" r="8" fill="#a8d873"/><circle cx="82" cy="46" r="4" fill="#a8d873"/>`],
+    rare: ['#e8f5ff', '#9fd0ff', `<path d="M14 74 q12 -12 24 0 t24 0 t24 0 t24 0" fill="none" stroke="#2f8fe8" stroke-width="8" stroke-linecap="round"/><path d="M18 92 q12 -10 24 0 t24 0 t24 0 t20 0" fill="none" stroke="#7cc4ff" stroke-width="6" stroke-linecap="round"/><g fill="#fff" stroke="#2f8fe8" stroke-width="2.5"><circle cx="42" cy="42" r="8"/><circle cx="76" cy="36" r="5"/><circle cx="62" cy="54" r="4"/><circle cx="84" cy="110" r="6"/></g>`],
+    epic: ['#f4e8ff', '#b883ff', `<path d="M24 70 q36 -26 72 0" fill="none" stroke="#7b3fe4" stroke-width="7" stroke-linecap="round"/><path d="M44 96 a14 14 0 1 0 20 -14 a10 10 0 1 1 -20 14z" fill="#ffe27a" stroke="${O}" stroke-width="3"/>${[[40, 40, 7], [80, 46, 9], [80, 100, 6], [62, 30, 4]].map(([x, y, r]) => `<path d="M${x} ${y - r}l${r * .3} ${r * .7} ${r * .7} ${r * .3} -${r * .7} ${r * .3} -${r * .3} ${r * .7} -${r * .3} -${r * .7} -${r * .7} -${r * .3} ${r * .7} -${r * .3}z" fill="#fff"/>`).join('')}`],
+    legendary: ['#fff6c8', '#f0b400', `<path d="M16 66 h88" stroke="#c98a00" stroke-width="10" stroke-linecap="round"/><path d="M16 66 h88" stroke="#ffe27a" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M60 82 l12 12 -12 16 -12 -16z" fill="#ff4f8b" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M60 82 l5 12 -5 16" fill="#ff8fb4"/><path d="M38 40 l6 -14 6 10 10 -16 10 16 6 -10 6 14z" fill="#ffd23a" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="24" r="3" fill="#ff4f8b"/>`],
+    streak: ['#fff0e2', '#ff9a4d', `<path d="M60 108 c-20 0 -26 -20 -14 -34 c0 10 6 12 8 8 c-4 -14 6 -24 14 -30 c-2 12 14 18 14 34 c0 14 -10 22 -22 22z" fill="#ff7a2a" stroke="${O}" stroke-width="3"/><path d="M60 106 c-8 0 -12 -8 -6 -16 c2 6 6 6 6 2 c4 4 8 8 8 12 c0 2 -4 2 -8 2z" fill="#ffd23a"/>`],
+    super: ['#ffeaf6', '#ff8fcf', `${[[40, 46], [80, 40], [60, 96], [36, 96], [86, 92]].map(([x, y], i) => `<path d="M${x} ${y + 6} c-10 -8 -10 -16 -4 -16 c3 0 4 2 4 4 c0 -2 1 -4 4 -4 c6 0 6 8 -4 16z" fill="${i % 2 ? '#ff4fa3' : '#b05cff'}" stroke="${O}" stroke-width="2.5"/>`).join('')}<path d="M18 70 q42 14 84 0" fill="none" stroke="#ff4fa3" stroke-width="7" stroke-linecap="round"/>`]
+  }[k] || [e.c, e.s, ''];
+  const glow = k === 'epic' || k === 'legendary' || k === 'super';
+  return `<svg viewBox="0 0 120 140" class="${cls}"><defs><radialGradient id="${id}" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${P[0]}"/><stop offset="1" stop-color="${P[1]}"/></radialGradient><clipPath id="${id}c"><path d="M60 8C30 8 12 58 12 84c0 28 22 46 48 46s48-18 48-46C108 58 90 8 60 8Z"/></clipPath></defs>
+  ${glow ? `<ellipse cx="60" cy="76" rx="58" ry="66" fill="${P[1]}" opacity=".25"><animate attributeName="opacity" values=".15;.4;.15" dur="2.4s" repeatCount="indefinite"/></ellipse>` : ''}<ellipse cx="60" cy="130" rx="38" ry="7" fill="#0003"/>
+  <path d="M60 8C30 8 12 58 12 84c0 28 22 46 48 46s48-18 48-46C108 58 90 8 60 8Z" fill="url(#${id})"/>
+  <g clip-path="url(#${id}c)">${P[2]}<ellipse cx="78" cy="118" rx="44" ry="22" fill="#0001"/></g>
+  <path d="M60 8C30 8 12 58 12 84c0 28 22 46 48 46s48-18 48-46C108 58 90 8 60 8Z" fill="none" stroke="${O}" stroke-width="5.5"/>
+  ${k === 'common' ? `<path d="M58 9 q-12 -12 -22 -6 q8 10 22 8z" fill="#7cbf3f" stroke="${O}" stroke-width="3"/><path d="M62 9 q14 -14 26 -4 q-10 12 -26 6z" fill="#9bd65a" stroke="${O}" stroke-width="3"/>` : ''}
+  <path d="M40 26q-12 12-14 30" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"/><circle cx="30" cy="66" r="3.5" fill="#fff" opacity=".85"/>
+  ${glow ? [[14, 30], [104, 52], [100, 118]].map(([x, y], i) => `<path d="M${x} ${y - 7}l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#fff" stroke="${O}" stroke-width="1.5"><animate attributeName="opacity" values="0;1;0" dur="1.8s" begin="${i * .6}s" repeatCount="indefinite"/></path>`).join('') : ''}</svg>`;
 }
 function renderEggs() {
   const lucky = S.luckDay === dayStr();
@@ -1340,7 +1361,10 @@ function penDecor() {
   const bush = `<svg viewBox="0 0 90 80"><g stroke="#1a1614" stroke-width="3"><circle cx="30" cy="44" r="26" fill="#3f9a3a"/><circle cx="58" cy="38" r="28" fill="#4cae45"/><circle cx="44" cy="24" r="20" fill="#5cc052"/></g><circle cx="52" cy="22" r="5" fill="#ff5f78"/><circle cx="30" cy="36" r="4" fill="#ff5f78"/></svg>`;
   const rock = `<svg viewBox="0 0 50 36"><path d="M6 26 Q4 10 20 6 Q40 2 46 18 Q48 32 26 32 Q8 34 6 26Z" fill="#b9c0c8" stroke="#1a1614" stroke-width="3"/><path d="M14 14 Q22 8 32 10" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/></svg>`;
   const pond = `<svg viewBox="0 0 220 140"><ellipse cx="110" cy="70" rx="104" ry="62" fill="#5bb3e8" stroke="#1a1614" stroke-width="5"/><ellipse cx="104" cy="62" rx="86" ry="46" fill="#7cc7f5"/><ellipse cx="70" cy="56" rx="18" ry="12" fill="#4cae45" stroke="#1a1614" stroke-width="2.5"/><path d="M70 56 l16 -6" stroke="#1a1614" stroke-width="2.5"/><ellipse cx="150" cy="84" rx="14" ry="9" fill="#4cae45" stroke="#1a1614" stroke-width="2.5"/><path d="M40 40 q20 -10 40 -4" stroke="#fff" stroke-width="4" fill="none" opacity=".7" stroke-linecap="round"/></svg>`;
-  const items = [['pond', pond, 4, 70, 22], ['bush', bush, 82, 6, 12], ['bush', bush, 2, 4, 10], ['rock', rock, 88, 80, 6], ['rock', rock, 30, 88, 4.5]];
+  const mush = `<svg viewBox="0 0 40 40"><rect x="15" y="20" width="10" height="16" rx="4" fill="#fff4e0" stroke="#1a1614" stroke-width="2.5"/><path d="M4 22 Q4 6 20 6 Q36 6 36 22Z" fill="#ff5f5f" stroke="#1a1614" stroke-width="2.5"/><circle cx="14" cy="14" r="3" fill="#fff"/><circle cx="25" cy="12" r="2.5" fill="#fff"/><circle cx="29" cy="18" r="2" fill="#fff"/></svg>`;
+  const stump = `<svg viewBox="0 0 60 50"><path d="M8 20 V38 Q30 48 52 38 V20Z" fill="#a0683a" stroke="#1a1614" stroke-width="3"/><ellipse cx="30" cy="20" rx="22" ry="9" fill="#e8c088" stroke="#1a1614" stroke-width="3"/><ellipse cx="30" cy="20" rx="12" ry="4.5" fill="none" stroke="#b8864e" stroke-width="2"/><path d="M10 34 l-6 6 M50 34 l6 6" stroke="#1a1614" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const stone = `<svg viewBox="0 0 40 24"><ellipse cx="20" cy="13" rx="18" ry="10" fill="#d9d2c4" stroke="#1a1614" stroke-width="2.5"/><ellipse cx="16" cy="10" rx="8" ry="3" fill="#fff" opacity=".5"/></svg>`;
+  const items = [['pond', pond, 4, 70, 22], ['bush', bush, 82, 6, 12], ['bush', bush, 2, 4, 10], ['rock', rock, 88, 80, 6], ['rock', rock, 30, 88, 4.5], ['fl', mush, 16, 26, 3.2], ['fl', mush, 19, 30, 2.4], ['fl', mush, 90, 56, 2.8], ['bush', stump, 70, 84, 6], ...[[40, 80], [46, 74], [53, 70], [60, 72]].map(([x, y]) => ['fl', stone, x, y, 3.4])];
   const cols = ['#ffffff', '#ff9ad5', '#ffe14d', '#a98bff', '#ff8a5c'];
   const rr = rng(77); for (let i = 0; i < 22; i++) { const x = 4 + rr() * 90, y = 8 + rr() * 84; if (x < 30 && y > 60) continue; items.push(['fl', flower(cols[i % 5]), x, y, 2.2 + rr() * 1.2]); }
   return items.map(([k, s, x, y, w]) => `<div class="deco ${k}" style="left:${x}%;top:${y}%;width:${w}%">${s}</div>`).join('');
@@ -1354,8 +1378,20 @@ function vipDecor() {
   return items.map(([k, s, x, y, w]) => `<div class="deco ${k}" style="left:${x}%;top:${y}%;width:${w}%">${s}</div>`).join('');
 }
 function bowlTop(full, mega) {
-  let pel = ''; if (full) for (let i = 0; i < 26; i++) { const a = i * 2.39, r = 8 + (i % 7) * 7.5; pel += `<circle cx="${80 + r * Math.cos(a)}" cy="${80 + r * Math.sin(a)}" r="7" fill="${mega ? '#ffd84a' : '#b8743c'}" stroke="#1a1614" stroke-width="2"/>`; }
-  return `<svg viewBox="0 0 160 160"><ellipse cx="84" cy="88" rx="74" ry="74" fill="#0003"/><circle cx="80" cy="80" r="72" fill="#3fa2ff" stroke="#1a1614" stroke-width="6"/><circle cx="80" cy="80" r="56" fill="${full ? (mega ? '#ffc83a' : '#9a5a2a') : '#2a6fb5'}" stroke="#1a1614" stroke-width="4"/>${pel}<path d="M30 50 Q50 22 86 16" stroke="#fff" stroke-width="7" fill="none" opacity=".55" stroke-linecap="round"/></svg>`;
+  const O = '#1a1614', rr2 = rng(5); let food = '';
+  if (full) for (let i = 0; i < 30; i++) {
+    const a = rr2() * 6.28, r = Math.sqrt(rr2()) * 40, x = 80 + Math.cos(a) * r, y = 70 + Math.sin(a) * r * .55, c = mega ? ['#ffd23a', '#ffe98a', '#ffb300'][i % 3] : ['#b8743c', '#9a5a2a', '#d08a4a'][i % 3];
+    food += i % 4 === 0 ? `<path d="M${x - 7} ${y} q0 -5 4 -3 h6 q4 -2 4 3 q0 5 -4 3 h-6 q-4 2 -4 -3z" fill="${c}" stroke="${O}" stroke-width="1.8"/>` : `<circle cx="${x}" cy="${y}" r="${5 + (i % 3)}" fill="${c}" stroke="${O}" stroke-width="1.8"/>`;
+  }
+  const paw = `<g fill="#fff" opacity=".9"><ellipse cx="80" cy="122" rx="8" ry="6.5"/><circle cx="70" cy="113" r="3.4"/><circle cx="77" cy="109" r="3.4"/><circle cx="84" cy="109" r="3.4"/><circle cx="91" cy="113" r="3.4"/></g>`;
+  return `<svg viewBox="0 0 160 160"><ellipse cx="82" cy="140" rx="72" ry="14" fill="#0003"/>
+  <path d="M8 72 Q12 136 80 138 Q148 136 152 72Z" fill="${mega ? '#ffc83a' : '#3fa2ff'}" stroke="${O}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M18 92 Q24 128 80 130 Q136 128 142 92" fill="none" stroke="#0002" stroke-width="10"/>${paw}
+  <ellipse cx="80" cy="72" rx="72" ry="30" fill="${mega ? '#ffe27a' : '#7cc4ff'}" stroke="${O}" stroke-width="5"/>
+  <ellipse cx="80" cy="74" rx="56" ry="20" fill="${full ? (mega ? '#ffb300' : '#7a4520') : '#2a6fb5'}" stroke="${O}" stroke-width="3.5"/>
+  ${full ? `<g>${food}</g>` : '<circle cx="66" cy="78" r="3" fill="#b8743c"/><circle cx="92" cy="72" r="2.5" fill="#b8743c"/>'}
+  <path d="M26 62 Q46 46 82 44" stroke="#fff" stroke-width="5" fill="none" opacity=".7" stroke-linecap="round"/>
+  ${mega ? [[30, 30], [128, 36], [80, 20]].map(([x, y], i) => `<path d="M${x} ${y - 9}l2.5 6.5 6.5 2.5 -6.5 2.5 -2.5 6.5 -2.5 -6.5 -6.5 -2.5 6.5 -2.5z" fill="#fff" stroke="${O}" stroke-width="1.5"><animate attributeName="opacity" values="0;1;0" dur="1.6s" begin="${i * .5}s" repeatCount="indefinite"/></path>`).join('') : ''}</svg>`;
 }
 const VIP_MAX = 6;
 const inVip = p => !!p.vip;
@@ -1872,13 +1908,44 @@ const Brawl = (() => {
     $('#brFeed').innerHTML = G.feed.filter(f => performance.now() - f.t < 5000).slice(0, 4).map(f => `<div>${esc(f.txt)}</div>`).join('');
   }
   let bg = null;
+  let bushImgs = [];
   function buildBg() {
     const A = G.arena; bg = document.createElement('canvas'); bg.width = A.W; bg.height = A.H; const c = bg.getContext('2d');
-    c.fillStyle = '#6cc24a'; c.fillRect(0, 0, A.W, A.H);
-    for (let y = 0; y < A.H; y += 60) for (let x = 0; x < A.W; x += 60) { if ((x / 60 + y / 60) % 2) { c.fillStyle = '#63b844'; c.fillRect(x, y, 60, 60); } }
-    for (let i = 0; i < 260; i++) { const x = (i * 977) % A.W, y = (i * 613) % A.H; c.strokeStyle = '#4f9c33'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y - 12); c.moveTo(x + 6, y); c.lineTo(x + 8, y - 10); c.stroke(); }
-    for (const w of A.walls) { c.fillStyle = '#1a1614'; rr(c, w[0] - 4, w[1] - 4, w[2] + 8, w[3] + 8, 14); c.fill(); c.fillStyle = '#c98a4a'; rr(c, w[0], w[1], w[2], w[3], 10); c.fill(); c.fillStyle = '#e0a868'; rr(c, w[0] + 6, w[1] + 6, w[2] - 12, Math.min(18, w[3] / 3), 6); c.fill(); }
-    c.lineWidth = 10; c.strokeStyle = '#1a1614'; c.strokeRect(5, 5, A.W - 10, A.H - 10);
+    let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // mowed grass stripes + soft noise
+    for (let x = 0; x < A.W; x += 90) { c.fillStyle = (x / 90) % 2 ? '#74c84c' : '#6abd44'; c.fillRect(x, 0, 90, A.H); }
+    for (let i = 0; i < 1400; i++) { c.fillStyle = R() < .5 ? '#5aa83a55' : '#8fdc6a55'; c.fillRect(R() * A.W, R() * A.H, 3 + R() * 4, 3 + R() * 4); }
+    // dirt paths in a cross
+    c.strokeStyle = '#d9b27a'; c.lineCap = 'round'; c.lineWidth = 70; c.globalAlpha = .55;
+    c.beginPath(); c.moveTo(80, A.H / 2); c.bezierCurveTo(A.W * .3, A.H * .35, A.W * .7, A.H * .65, A.W - 80, A.H / 2); c.stroke();
+    c.beginPath(); c.moveTo(A.W / 2, 80); c.bezierCurveTo(A.W * .4, A.H * .4, A.W * .6, A.H * .6, A.W / 2, A.H - 80); c.stroke(); c.globalAlpha = 1;
+    // grass tufts and flowers
+    for (let i = 0; i < 220; i++) { const x = R() * A.W, y = R() * A.H; c.strokeStyle = '#4f9c33'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y - 12); c.moveTo(x + 4, y); c.lineTo(x + 4, y - 14); c.moveTo(x + 8, y); c.lineTo(x + 12, y - 11); c.stroke(); }
+    const fc = ['#fff', '#ff9ad5', '#ffe14d', '#a98bff'];
+    for (let i = 0; i < 90; i++) { const x = R() * A.W, y = R() * A.H, col = fc[i % 4]; c.fillStyle = col; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.26) * 5, y + Math.sin(k * 1.26) * 5, 4, 0, 7); c.fill(); } c.fillStyle = '#ffb300'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+    // stone walls with a 3D top and shadow
+    for (const w of A.walls) {
+      c.fillStyle = '#0003'; rr(c, w[0] + 8, w[1] + 14, w[2], w[3], 12); c.fill();
+      c.fillStyle = '#1a1614'; rr(c, w[0] - 4, w[1] - 4, w[2] + 8, w[3] + 8, 14); c.fill();
+      c.fillStyle = '#8d96a3'; rr(c, w[0], w[1], w[2], w[3], 10); c.fill();
+      c.fillStyle = '#b4bcc7'; rr(c, w[0], w[1], w[2], w[3] - 12, 10); c.fill();
+      c.save(); rr(c, w[0], w[1], w[2], w[3] - 12, 10); c.clip(); c.strokeStyle = '#7d8693'; c.lineWidth = 3;
+      for (let y = w[1] + 26; y < w[1] + w[3] - 12; y += 26) { c.beginPath(); c.moveTo(w[0], y); c.lineTo(w[0] + w[2], y); c.stroke(); }
+      for (let y = w[1], r = 0; y < w[1] + w[3]; y += 26, r++) for (let x = w[0] + (r % 2 ? 22 : 44); x < w[0] + w[2]; x += 44) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 26); c.stroke(); }
+      c.fillStyle = '#fff5'; c.fillRect(w[0] + 6, w[1] + 5, w[2] - 12, 5); c.restore();
+    }
+    // hedge border
+    c.lineWidth = 26; c.strokeStyle = '#2f8f3a'; c.strokeRect(13, 13, A.W - 26, A.H - 26); c.lineWidth = 6; c.strokeStyle = '#1a1614'; c.strokeRect(3, 3, A.W - 6, A.H - 6); c.strokeRect(28, 28, A.W - 56, A.H - 56);
+    // pre-draw each bush once (leafy clump with berries)
+    bushImgs = A.bushes.map(b => {
+      const cv2 = document.createElement('canvas'); cv2.width = b[2] + 80; cv2.height = b[3] + 80; const q = cv2.getContext('2d'), pts = [];
+      for (let i = 0; i < 14; i++) pts.push([40 + 22 + R() * (b[2] - 44), 40 + 22 + R() * (b[3] - 44), 30 + R() * 14]);
+      q.fillStyle = '#1a1614'; for (const [x, y, r] of pts) { q.beginPath(); q.arc(x, y, r + 5, 0, 7); q.fill(); }
+      for (const [x, y, r] of pts) { q.fillStyle = '#2e8a37'; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); }
+      for (const [x, y, r] of pts) { q.fillStyle = '#3fae49'; q.beginPath(); q.arc(x - r * .15, y - r * .2, r * .78, 0, 7); q.fill(); q.fillStyle = '#62c95a'; q.beginPath(); q.arc(x - r * .35, y - r * .4, r * .32, 0, 7); q.fill(); }
+      for (let i = 0; i < 6; i++) { const [x, y] = pts[i * 2]; q.fillStyle = '#ff4f6d'; q.strokeStyle = '#1a1614'; q.lineWidth = 2; q.beginPath(); q.arc(x + 8, y + 6, 5, 0, 7); q.fill(); q.stroke(); }
+      return cv2;
+    });
   }
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function resize() { const r = $('#brWrap').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = r.width * d; cv.height = r.height * d; G && (G.dpr = d); }
@@ -1909,6 +1976,7 @@ const Brawl = (() => {
       const im = img(info.sp), s = 112, mine = id === G.you;
       ctx.save(); ctx.globalAlpha = p.alive ? (p.bush ? (mine ? .65 : .85) : 1) : .25;
       ctx.fillStyle = '#0005'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 30, 34, 11, 0, 0, 7); ctx.fill();
+      if (p.alive) { ctx.strokeStyle = mine ? '#ffe14d' : '#ff4f6d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(p.x, p.y + 30, 42, 15, 0, 0, 7); ctx.stroke(); }
       ctx.translate(p.x, p.y); if (p.face < 0) ctx.scale(-1, 1);
       if (im.complete && im.naturalWidth) { const r = im.naturalHeight / im.naturalWidth, w = r > 1 ? s / r : s, h = r > 1 ? s : s * r; ctx.drawImage(im, -w / 2, 36 - h, w, h); }
       if (p.hit) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = '#ff000055'; ctx.fillRect(-60, -70, 120, 110); }
@@ -1916,25 +1984,22 @@ const Brawl = (() => {
       if (p.alive) {
         ctx.fillStyle = '#1a1614'; rr(ctx, p.x - 42, p.y - 82, 84, 14, 7); ctx.fill();
         ctx.fillStyle = mine ? '#4caf50' : '#ef476f'; rr(ctx, p.x - 40, p.y - 80, 80 * Math.max(0, p.hp) / 100, 10, 5); ctx.fill();
-        ctx.font = '900 15px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#1a1614'; ctx.strokeText(info.name, p.x, p.y - 88); ctx.fillStyle = mine ? '#ffe14d' : '#fff'; ctx.fillText(info.name, p.x, p.y - 88);
+        ctx.font = '900 15px Nunito, sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(info.name).width + 18; ctx.fillStyle = mine ? '#ffe14d' : '#1a1614cc'; rr(ctx, p.x - tw / 2, p.y - 106, tw, 22, 11); ctx.fill(); ctx.fillStyle = mine ? '#1a1614' : '#fff'; ctx.fillText(info.name, p.x, p.y - 90);
         if (p.charged) { ctx.strokeStyle = '#ff4f6d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y - 10, 54 + Math.sin(performance.now() / 120) * 4, 0, 7); ctx.stroke(); }
       }
     }
     // bushes on top (so you can hide in them)
-    for (const b of A.bushes) {
+    A.bushes.forEach((b, i) => {
       const meIn = me && me.x > b[0] && me.x < b[0] + b[2] && me.y > b[1] && me.y < b[1] + b[3];
-      ctx.globalAlpha = meIn ? .55 : 1;
-      for (let i = 0; i < 9; i++) { const x = b[0] + 20 + ((i * 37) % Math.max(1, b[2] - 40)), y = b[1] + 20 + ((i * 53) % Math.max(1, b[3] - 40)); ctx.fillStyle = '#1a1614'; ctx.beginPath(); ctx.arc(x, y, 42, 0, 7); ctx.fill(); }
-      for (let i = 0; i < 9; i++) { const x = b[0] + 20 + ((i * 37) % Math.max(1, b[2] - 40)), y = b[1] + 20 + ((i * 53) % Math.max(1, b[3] - 40)); ctx.fillStyle = i % 2 ? '#2f8f3a' : '#3aa646'; ctx.beginPath(); ctx.arc(x, y, 37, 0, 7); ctx.fill(); ctx.fillStyle = '#56c25a'; ctx.beginPath(); ctx.arc(x - 10, y - 12, 10, 0, 7); ctx.fill(); }
-      ctx.globalAlpha = 1;
-    }
+      ctx.globalAlpha = meIn ? .5 : 1; if (bushImgs[i]) ctx.drawImage(bushImgs[i], b[0] - 40, b[1] - 40); ctx.globalAlpha = 1;
+    });
     // bullets
     for (const b of G.bullets) {
       if (b[2]) { ctx.fillStyle = '#ff4f6d'; ctx.shadowColor = '#ff4f6d'; ctx.shadowBlur = 25; ctx.beginPath(); ctx.arc(b[0], b[1], 16, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b[0], b[1], 7, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
-      else { ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#1a1614'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[0], b[1], 8, 0, 7); ctx.fill(); ctx.stroke(); }
+      else { ctx.fillStyle = '#ffe14d55'; ctx.beginPath(); ctx.arc(b[0], b[1], 14, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#1a1614'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[0], b[1], 8, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b[0] - 2, b[1] - 2, 3, 0, 7); ctx.fill(); }
     }
     // storm outside the safe circle
-    if (G.zone) { ctx.save(); ctx.fillStyle = 'rgba(120,40,180,.35)'; ctx.beginPath(); ctx.rect(-50, -50, A.W + 100, A.H + 100); ctx.arc(G.zone.x, G.zone.y, G.zone.r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.strokeStyle = '#d58cff'; ctx.lineWidth = 6; ctx.setLineDash([18, 12]); ctx.beginPath(); ctx.arc(G.zone.x, G.zone.y, G.zone.r, 0, 7); ctx.stroke(); ctx.restore(); }
+    if (G.zone) { ctx.save(); ctx.fillStyle = 'rgba(90,30,150,' + (.38 + Math.sin(performance.now() / 400) * .06) + ')'; ctx.beginPath(); ctx.rect(-50, -50, A.W + 100, A.H + 100); ctx.arc(G.zone.x, G.zone.y, G.zone.r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.strokeStyle = '#e7b6ff'; ctx.lineWidth = 8; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -performance.now() / 30; ctx.beginPath(); ctx.arc(G.zone.x, G.zone.y, G.zone.r, 0, 7); ctx.stroke(); ctx.restore(); }
     // joystick
     if (G.joy) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(G.joy.x0 * d, G.joy.y0 * d, 60 * d, 0, 7); ctx.fill(); ctx.globalAlpha = .9; ctx.fillStyle = '#34485c'; ctx.beginPath(); ctx.arc((G.joy.x0 + G.joy.dx) * d, (G.joy.y0 + G.joy.dy) * d, 28 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   }
