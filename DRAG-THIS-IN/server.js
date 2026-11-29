@@ -18,6 +18,7 @@ else {
   fs.writeFileSync(CONFIG, JSON.stringify(config, null, 2));
   console.log('Created config.json with the starting teacher passwords.');
 }
+if (!config.admin) { config.admin = hashPw('maxrulesandis67'); try { fs.writeFileSync(CONFIG, JSON.stringify(config, null, 2)); } catch (e) { } }
 // CLI: node server.js set-password <schoolId> <newPassword>   |   node server.js add-school <id> "<name>" <password>
 if (process.argv[2] === 'set-password' || process.argv[2] === 'add-school') {
   const [cmd, id] = process.argv.slice(2);
@@ -51,6 +52,7 @@ function findByCode(code) { code = String(code || '').trim().toLowerCase(); for 
 function findByName(sc, name) { name = String(name || '').trim().toLowerCase(); return Object.values(sc.students).find(s => s.name.toLowerCase() === name) || Object.values(sc.students).find(s => s.name.toLowerCase().split(' ')[0] === name); }
 // ---------- homework ----------
 function seeded(seed) { let s = seed >>> 0 || 1; return () => (s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
+const liveEvent = sc => sc.event && sc.event.ends > Date.now() ? sc.event : null;
 const YEAR_IDS = YEARS.map(y => y.id);
 const validYear = y => YEAR_IDS.includes(String(y)) ? String(y) : null;
 function todayHomework(sc, st) {
@@ -78,6 +80,21 @@ const HTML = fs.existsSync(path.join(DIR, 'public', 'index.html')) ? path.join(D
 // ---------- routes ----------
 const routes = {
   'GET /api/ping': async () => ({ ok: true, school: true }),
+  // ---- admin: start or stop events for a school ----
+  'POST /api/admin/login': async (req, b) => {
+    if (limited(ipOf(req))) return [429, { error: 'Too many tries. Wait a few minutes.' }];
+    let ok = false; try { ok = checkPw(String(b.password || ''), config.admin); } catch (e) { }
+    if (!ok) return [401, { error: 'That admin password is not right.' }];
+    return { token: newSession({ role: 'admin' }) };
+  },
+  'GET /api/admin/schools': async () => ({ schools: Object.values(data.schools).map(sc => ({ id: sc.id, name: sc.name, students: Object.keys(sc.students).length, event: liveEvent(sc) })) }),
+  'POST /api/admin/event': async (req, b) => {
+    const sc = data.schools[b.school]; if (!sc) return [404, { error: 'No school' }];
+    if (b.on) sc.event = { id: uid(6), kind: 'angeldemon', name: 'Angels & Demons', start: Date.now(), ends: Date.now() + 7 * 864e5 };
+    else sc.event = null;
+    persist(); for (const st of Object.values(sc.students)) pushTo(st.sid, { t: 'refresh' });
+    return { ok: true, event: liveEvent(sc) };
+  },
   'POST /api/teacher/login': async (req, b) => {
     if (limited(ipOf(req))) return [429, { error: 'Too many tries. Wait a few minutes.' }];
     const cfg = config.schools.find(s => { try { return checkPw(String(b.password || ''), s); } catch (e) { return false; } });
@@ -134,7 +151,7 @@ const routes = {
     const sc = data.schools[s.school], st = sc.students[s.sid]; if (!st) return [401, { error: 'gone' }];
     st.lastSeen = Date.now(); persist();
     const hw = todayHomework(sc, st);
-    return { sid: st.sid, name: st.name, year: st.year || null, school: sc.name, teacherName: sc.teacherName, save: st.save, pending: st.pending, homework: hw && !st.hwDone[hw.key] ? hw : null, homeworkDone: hw ? !!st.hwDone[hw.key] : false };
+    return { sid: st.sid, name: st.name, year: st.year || null, event: liveEvent(sc), school: sc.name, teacherName: sc.teacherName, save: st.save, pending: st.pending, homework: hw && !st.hwDone[hw.key] ? hw : null, homeworkDone: hw ? !!st.hwDone[hw.key] : false };
   },
   'PUT /api/student/save': async (req, b, s) => {
     const st = data.schools[s.school].students[s.sid]; if (!st) return [401, { error: 'gone' }];
@@ -157,6 +174,7 @@ const server = http.createServer(async (req, res) => {
     const s = session(req);
     if (key.includes('/teacher/') && !key.endsWith('/login') && (!s || s.role !== 'teacher')) return send(res, 401, { error: 'Please log in as a teacher' });
     if (key.includes('/student/') && !key.endsWith('/login') && (!s || s.role !== 'student')) return send(res, 401, { error: 'Please log in' });
+    if (key.includes('/admin/') && !key.endsWith('/login') && (!s || s.role !== 'admin')) return send(res, 401, { error: 'Please log in as admin' });
     try { const b = req.method === 'GET' ? {} : await body(req); const out = await fn(req, b, s); return Array.isArray(out) ? send(res, out[0], out[1]) : send(res, 200, out); }
     catch (e) { console.error(e); return send(res, 500, { error: 'Server error' }); }
   }
@@ -173,6 +191,7 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 const sockets = new Map();               // sid -> ws
 const lobbies = new Map();               // schoolId -> Map(sid -> {sid, name, sp})
 const matches = new Map();               // matchId -> match
+const playerMatch = new Map();           // sid -> matchId (survives reconnects)
 function pushTo(sid, msg) { const ws = sockets.get(sid); if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 const FEE = 10, ROUND = 30000, MIN_PLAYERS = 3, MAX_PLAYERS = 12;
 const W = 1800, H = 1100, PR = 34;
@@ -210,7 +229,7 @@ function startMatch(schoolId, players) {
   });
   const m = { id, schoolId, ps, bullets: [], t0: Date.now(), tick: 0, zone: { x: W / 2, y: H / 2, r: 1150 }, over: false, pot: FEE * n, ev: [] };
   matches.set(id, m);
-  for (const p of ps.values()) { const ws = sockets.get(p.sid); if (ws) ws.matchId = id; pushTo(p.sid, { t: 'start', you: p.sid, arena: ARENA, players: [...ps.values()].map(q => ({ id: q.sid, name: q.name, sp: q.sp })), pot: m.pot }); }
+  for (const p of ps.values()) { playerMatch.set(p.sid, id); const ws = sockets.get(p.sid); if (ws) ws.matchId = id; pushTo(p.sid, { t: 'start', you: p.sid, arena: ARENA, players: [...ps.values()].map(q => ({ id: q.sid, name: q.name, sp: q.sp })), pot: m.pot }); }
 }
 function genQuiz(sc, st) {
   const yr = YEARS.find(y => y.id === String(st.year || (st.save && st.save.year) || '3')) || YEARS[3], qs = [];
@@ -222,7 +241,7 @@ function endMatch(m, reason) {
   const sc = data.schools[m.schoolId], alive = [...m.ps.values()].filter(p => p.alive).sort((a, b) => b.hp - a.hp);
   const winner = alive[0] || null;
   if (winner) credit(sc, sc.students[winner.sid] || { pending: [] }, m.pot, `You won the brawl! +${m.pot} coins`);
-  for (const p of m.ps.values()) { if (p.kills && sc.students[p.sid]) credit(sc, sc.students[p.sid], p.kills * 5, `${p.kills} knockout${p.kills > 1 ? 's' : ''} in the brawl: +${p.kills * 5} coins`); pushTo(p.sid, { t: 'end', winner: winner && { id: winner.sid, name: winner.name, sp: winner.sp }, pot: m.pot, kills: p.kills, reason }); const ws = sockets.get(p.sid); if (ws) ws.matchId = null; }
+  for (const p of m.ps.values()) { if (p.kills && sc.students[p.sid]) credit(sc, sc.students[p.sid], p.kills * 5, `${p.kills} knockout${p.kills > 1 ? 's' : ''} in the brawl: +${p.kills * 5} coins`); pushTo(p.sid, { t: 'end', winner: winner && { id: winner.sid, name: winner.name, sp: winner.sp }, pot: m.pot, kills: p.kills, reason }); playerMatch.delete(p.sid); const ws = sockets.get(p.sid); if (ws) ws.matchId = null; }
   setTimeout(() => matches.delete(m.id), 5000);
 }
 const DT = 1 / 30;
@@ -281,6 +300,8 @@ wss.on('connection', (ws, req) => {
   const sc = data.schools[s.school], st = sc.students[s.sid]; if (!st) { ws.close(); return; }
   const old = sockets.get(s.sid); if (old && old !== ws) try { old.replaced = true; old.close(4000, 'opened somewhere else'); } catch (e) { }
   sockets.set(s.sid, ws); ws.sid = s.sid;
+  { const mid = playerMatch.get(s.sid), mm = mid && matches.get(mid); if (mm && !mm.over) ws.matchId = mid; }   // reconnect: back into your brawl
+  for (const d of duels.values()) if (!d.over && d.ids.includes(s.sid)) ws.duelId = d.id;                       // ...or your duel
   ws.on('message', raw => {
     let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
     if (!sc.students[s.sid]) return;
@@ -292,6 +313,7 @@ wss.on('connection', (ws, req) => {
       const had = lob.has(s.sid); lob.set(s.sid, { sid: s.sid, name: st.name, sp: Number(msg.sp) || 0, seen: Date.now() }); if (!had) lobbyBroadcast(s.school); else ws.send(JSON.stringify({ t: 'lobbyOk' }));
     } else if (msg.t === 'leave') { lob.delete(s.sid); lobbyBroadcast(s.school); ws.send(JSON.stringify({ t: 'left' })); }
     const m = ws.matchId && matches.get(ws.matchId), p = m && m.ps.get(s.sid);
+    if (msg.t === 'quizAns' && (!p || !p.alive || m.over || !p.quiz)) return ws.send(JSON.stringify({ t: 'charged', ok: false, score: 0, answers: [], gone: true }));
     if (!p || !p.alive || m.over) return;
     if (msg.t === 'in') { p.mx = Math.max(-1, Math.min(1, Number(msg.mx) || 0)); p.my = Math.max(-1, Math.min(1, Number(msg.my) || 0)); }
     else if (msg.t === 'shoot' && p.cd <= 0 && !p.quiz) {
@@ -314,7 +336,7 @@ wss.on('connection', (ws, req) => {
 // Pet market, trades and 1v1 maths duels
 // =====================================================================
 const MAX_LISTINGS = 6, PRICE_MIN = 10, PRICE_MAX = 5000;
-const cleanPet = p => ({ uid: String(p.uid || uid(6)).slice(0, 30), sp: Math.max(0, Math.min(99, Math.round(Number(p.sp) || 0))), name: clean(p.name).slice(0, 16) || 'Balakin', immortal: !!p.immortal });
+const cleanPet = p => ({ uid: String(p.uid || uid(6)).slice(0, 30), sp: Math.max(0, Math.min(199, Math.round(Number(p.sp) || 0))), name: clean(p.name).slice(0, 16) || 'Balakin', immortal: !!p.immortal });
 function savePet(st, petUid) { return st.save && Array.isArray(st.save.pets) ? st.save.pets.find(p => p.uid === petUid) : null; }
 function takePet(st, petUid) { const p = savePet(st, petUid); if (p) st.save.pets = st.save.pets.filter(x => x.uid !== petUid); return p; }
 function givePet(sc, st, pet, msg) { st.pending.push({ id: uid(6), amount: 0, pet: cleanPet(pet), msg, at: Date.now() }); persist(); pushTo(st.sid, { t: 'refresh' }); }
@@ -422,7 +444,7 @@ function duelEnd(d, why, loserLeft) {
   setTimeout(() => duels.delete(d.id), 5000);
 }
 function duelMsg(ws, s, sc, st, msg) {
-  if (msg.t === 'hello') { ws.sp = Math.max(0, Math.min(99, Number(msg.sp) || 0)); return true; }
+  if (msg.t === 'hello') { ws.sp = Math.max(0, Math.min(199, Number(msg.sp) || 0)); return true; }
   if (msg.t === 'who') { ws.send(JSON.stringify({ t: 'who', list: onlineList(sc, s.sid), wagers: WAGERS })); return true; }
   if (msg.t === 'challenge') {
     const to = sc.students[msg.to], wager = WAGERS.includes(Number(msg.wager)) ? Number(msg.wager) : 100;
