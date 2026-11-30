@@ -602,6 +602,26 @@ html.sm body.admin .hud .pill,html.sm body.admin .hud .sndb{display:none!importa
 .adschool{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .evon{font-weight:900;color:#b05cff;margin:4px 0}
 
+/* ===== teacher: live progress ===== */
+.tonline{font-weight:900;margin:0 0 8px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#b8c0cc;border:2px solid var(--ink);vertical-align:middle;margin-right:6px}
+.dot.on{background:#3fd45a;box-shadow:0 0 0 3px #3fd45a55;animation:fxpulse 1.6s infinite}
+.stuname{background:none;border:0;font:inherit;text-align:left;cursor:pointer;padding:0;color:inherit}
+.stuname small{display:block;font-size:12px;color:#778;font-weight:700;margin-left:22px}
+.stuname:hover b{text-decoration:underline}
+.acc{font-weight:900;border-radius:99px;padding:2px 8px;border:2px solid var(--ink)}.acc.hi{background:#c8f5cf}.acc.mid{background:#fff1b8}.acc.lo{background:#ffd0d0}
+.prog h3{margin:14px 0 6px}
+.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.pstats div{background:#f1f5f9;border:3px solid var(--ink);border-radius:14px;padding:6px;text-align:center}.pstats b{display:block;font-size:24px}.pstats span{font-size:12px;font-weight:900;color:#556}
+.pweek{display:flex;gap:8px;align-items:flex-end}.pweek>div{flex:1;text-align:center}.pweek small{display:block;font-weight:900;color:#778}
+.pbar{position:relative;height:90px;border-radius:10px;background:#eef2f6;overflow:hidden;border:2px solid #0002}
+.pbar i,.pbar em{position:absolute;left:0;right:0;bottom:0}.pbar i{background:#9cc8ff}.pbar em{background:#3fbf5a}
+.lg{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle}.lg.q{background:#9cc8ff}.lg.r{background:#3fbf5a;margin-left:8px}
+.ptags{display:flex;flex-wrap:wrap;gap:6px}.ptags span{border:3px solid var(--ink);border-radius:99px;padding:3px 10px;font-weight:900;font-size:14px}.ptags .lo{background:#ffd0d0}.ptags .hi{background:#c8f5cf}
+.ptopics>div{display:grid;grid-template-columns:1fr 120px 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #0001;font-weight:700;font-size:14px}
+.tbar{height:12px;border-radius:99px;background:#eef2f6;overflow:hidden;border:2px solid var(--ink)}.tbar i{display:block;height:100%}.tbar .hi{background:#3fbf5a}.tbar .mid{background:#ffc83a}.tbar .lo{background:#ef476f}
+.prog .ptopics span,.prog h3{text-align:left}.prog .ptopics>div{text-align:left}
+
 </style>
 </head>
 <body>
@@ -760,13 +780,14 @@ html.sm body.admin .hud .pill,html.sm body.admin .hud .sndb{display:none!importa
       </div>
       <div class="panel t-wide" id="tList">
         <div class="t-listhead"><h3>Your class <span id="tCount" class="note"></span></h3><div class="row" style="margin:0"><button class="btn sm" id="tCopy">Copy all logins</button><button class="btn sm" id="tPrint">Print logins</button></div></div>
+        <p class="tonline" id="tOnline"></p>
         <div class="yearbar" id="tYearBar">
           <label class="chk"><input type="checkbox" id="tAll"> Select all</label>
           <span class="ysel" id="tSelN">0 selected</span>
           <span class="yput">Put them in <select id="tYearSet"></select></span>
           <button class="btn sm p" id="tYearBtn">Set year</button>
         </div>
-        <div class="scroll"><table class="ttable stack" id="tTable"><thead><tr><th></th><th>Name</th><th>Year</th><th>Login</th><th>Coins</th><th>Level</th><th>Homework</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="scroll"><table class="ttable stack" id="tTable"><thead><tr><th></th><th>Name</th><th>Year</th><th>Today</th><th>Right</th><th>Login</th><th>Coins</th><th>Level</th><th>Homework</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
       <div class="panel t-wide" id="tHw">
         <h3>Homework <span class="hw2x">2× coins and 2× XP</span></h3>
@@ -1294,6 +1315,7 @@ function drawQ() {
 $('#qcard').addEventListener('click', e => {
   const b = e.target.closest('[data-c]'); if (!b || R.answered) return;
   R.answered = true; const ok = b.dataset.c === R.q.a; if (window.EV) EV.answered(ok);
+  { const st = S.stats, d = dayStr(); st.answered = (st.answered || 0) + 1; st.days = st.days || {}; const day = st.days[d] || (st.days[d] = [0, 0]); day[0]++; if (ok) day[1]++; const ks = Object.keys(st.days).sort(); while (ks.length > 30) delete st.days[ks.shift()]; st.lastTopic = R.q.topic || st.lastTopic; }
   R.res[R.i] = ok; const wasWeak = mastery(R.q.tid).stars < 3; record(R.q.tid, ok);
   if (ok) { quest('correct10'); quest('correct20'); if (wasWeak) quest('weak'); addXP(10 * R.mult); }
   $$('#qcard [data-c]').forEach(x => { if (x.dataset.c === R.q.a) x.classList.add('right'); });
@@ -1956,16 +1978,34 @@ async function teacherStart(login) {
     $('#nmForm').onsubmit = async e => { e.preventDefault(); const n = $('#tNm').value.trim(); if (!n) return; await api('POST', '/api/teacher/name', { name: n }); BK.closeModal(); await loadClass(); BK.yay(); setTimeout(() => tour(), 400); };
   } else if (!CLASS.tutorialDone) setTimeout(() => tour(), 400);
 }
+const seenAgo = t => { if (!t) return 'never played'; const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+function progModal(s) {
+  const max = Math.max(5, ...s.week.map(d => d.q)), dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weak = s.topics.filter(t => t.tries >= 3 && t.acc < .6), strong = s.topics.filter(t => t.tries >= 5 && t.acc >= .85);
+  BK.modal(`<div class="prog"><h2 style="font-size:30px;margin:0"><span class="dot ${s.online ? 'on' : ''}"></span> ${esc(s.name)}</h2><p class="note" style="margin:2px 0 12px">${s.online ? 'Online now' : 'Last on ' + seenAgo(s.lastSeen)} · ${yName(s.year)} · Level ${s.level}</p>
+    <div class="pstats"><div><b>${s.answered}</b><span>questions</span></div><div><b>${s.accuracy === null ? '-' : s.accuracy + '%'}</b><span>right</span></div><div><b>${s.today}</b><span>today</span></div><div><b>${s.streak}</b><span>day streak</span></div><div><b>${s.hwDoneCount}</b><span>homework done</span></div><div><b>${s.pets}</b><span>pets</span></div></div>
+    <h3>Last 7 days</h3><div class="pweek">${s.week.map(d => `<div><div class="pbar"><i style="height:${d.q / max * 100}%"></i><em style="height:${d.right / max * 100}%"></em></div><b>${d.q}</b><small>${dn[new Date(d.day + 'T12:00').getDay()]}</small></div>`).join('')}</div>
+    <p class="note" style="margin:4px 0 0"><span class="lg q"></span> answered <span class="lg r"></span> right</p>
+    ${weak.length ? `<h3>Needs help with</h3><div class="ptags">${weak.map(t => `<span class="lo">${esc(t.name)} · ${Math.round(t.acc * 100)}%</span>`).join('')}</div>` : ''}
+    ${strong.length ? `<h3>Great at</h3><div class="ptags">${strong.map(t => `<span class="hi">${esc(t.name)} · ${Math.round(t.acc * 100)}%</span>`).join('')}</div>` : ''}
+    <h3>All topics practised</h3>${s.topics.length ? `<div class="ptopics">${s.topics.map(t => `<div><span>${esc(t.name)} <small class="note">${esc(t.year)}</small></span><div class="tbar"><i class="${t.acc >= .8 ? 'hi' : t.acc >= .6 ? 'mid' : 'lo'}" style="width:${Math.round(t.acc * 100)}%"></i></div><b>${Math.round(t.acc * 100)}%</b></div>`).join('')}</div><p class="note">Based on their last 12 answers in each topic.</p>` : '<p class="note">Hasn\'t practised any topics yet.</p>'}
+    <div class="row"><button class="btn" id="pgX">Close</button></div></div>`);
+  $('#pgX').onclick = BK.closeModal;
+}
+$('#tTable').addEventListener('click', e => { const b = e.target.closest('[data-prog]'); if (!b) return; const s = CLASS.students.find(x => x.sid === b.dataset.prog); if (s) progModal(s); });
+let classT = null;
 async function loadClass() {
+  clearInterval(classT); classT = setInterval(() => { if (ROLE === 'teacher' && BK.current() === 'teacher' && !document.querySelector('.modal.on, .tour')) loadClass().catch(() => { }); }, 15000);
   CLASS = await api('GET', '/api/teacher/class');
   $('#tHello').textContent = CLASS.teacherName ? `Hi, ${CLASS.teacherName}!` : 'Hi!';
   $('#tSchool').textContent = CLASS.school;
   $('#tCount').textContent = `(${CLASS.students.length} student${CLASS.students.length === 1 ? '' : 's'})`;
   $('#gNames').innerHTML = CLASS.students.map(s => `<option value="${esc(s.name)}">`).join('');
   const tb = $('#tTable tbody');
-  tb.innerHTML = CLASS.students.length ? CLASS.students.map(s => `<tr><td><input type="checkbox" class="tsel" value="${s.sid}" aria-label="Select ${esc(s.name)}"></td><td><b>${esc(s.name)}</b></td><td>${yName(s.year)}</td><td><span class="code">${esc(s.passcode)}</span></td><td class="num">${s.coins}</td><td class="num">${s.level}</td><td>${s.hwDone === null ? '<span class="note">none set</span>' : s.hwDone ? `<b style="color:#2b8c40">Done ✓</b> <span class="note">${s.hwScore.correct}/${s.hwScore.total}</span>` : '<span class="note">not yet</span>'}</td>
+  tb.innerHTML = CLASS.students.length ? CLASS.students.map(s => `<tr><td><input type="checkbox" class="tsel" value="${s.sid}" aria-label="Select ${esc(s.name)}"></td><td><button class="stuname" data-prog="${s.sid}"><span class="dot ${s.online ? 'on' : ''}" title="${s.online ? 'Online now' : 'Offline'}"></span><b>${esc(s.name)}</b><small>${s.online ? 'online now' : seenAgo(s.lastSeen)}</small></button></td><td>${yName(s.year)}</td><td class="num"><b>${s.today}</b><small class="note"> today</small></td><td class="num">${s.accuracy === null ? '<span class="note">-</span>' : `<span class="acc ${s.accuracy >= 80 ? 'hi' : s.accuracy >= 60 ? 'mid' : 'lo'}">${s.accuracy}%</span>`}</td><td><span class="code">${esc(s.passcode)}</span></td><td class="num">${s.coins}</td><td class="num">${s.level}</td><td>${s.hwDone === null ? '<span class="note">none set</span>' : s.hwDone ? `<b style="color:#2b8c40">Done ✓</b> <span class="note">${s.hwScore.correct}/${s.hwScore.total}</span>` : '<span class="note">not yet</span>'}</td>
     <td><button class="tbtn" data-gift="${esc(s.name)}">Gift</button><button class="tbtn" data-code="${s.sid}">New login</button><button class="tbtn r" data-rm="${s.sid}" data-nm="${esc(s.name)}">Remove</button></td></tr>`).join('')
-    : '<tr><td colspan="8" class="note">No students yet. Add your class above.</td></tr>';
+    : '<tr><td colspan="10" class="note">No students yet. Add your class above.</td></tr>';
+  const on = CLASS.students.filter(s => s.online).length; $('#tOnline').innerHTML = `<span class="dot on"></span> <b>${on}</b> online now · <b>${CLASS.students.reduce((a, s) => a + s.today, 0)}</b> questions answered today`;
   selCount();
   const yrs = [...new Set(CLASS.students.map(s => s.year).filter(Boolean))], u = CLASS.units || [], u0 = u[0];
   $('#hwUnits').innerHTML = u0 ? `<b>${u0.holiday ? 'School holidays: revision of' : `Term ${u0.term}, week ${u0.week}:`} what each year is learning now</b><ul>${u.filter(x => !yrs.length || CLASS.students.some(st => !st.year) || yrs.includes(x.year)).map(x => `<li>${x.name}: <b>${esc(x.unit)}</b></li>`).join('')}</ul>` : '';

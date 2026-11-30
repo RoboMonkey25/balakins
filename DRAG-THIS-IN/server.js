@@ -1,6 +1,7 @@
 // Balakins School Server: accounts, classes, gifts, homework, saves and live brawls.
 // Run: node server.js        (needs Node 18+ and `npm install` for the ws package)
 'use strict';
+process.env.TZ = process.env.TZ || 'Australia/Hobart'; // days, homework and terms follow Tasmanian time
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { YEARS, curriculumNow } = require('./maths.js');
@@ -31,6 +32,7 @@ let data = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, 'utf8')) : { s
 for (const s of config.schools) if (!data.schools[s.id]) data.schools[s.id] = { id: s.id, name: s.name, teacherName: null, tutorialDone: false, students: {}, homework: null };
 for (const sc of Object.values(data.schools)) { sc.market = sc.market || []; sc.trades = sc.trades || []; }
 let saveT = null;
+global.__flushNow = () => { clearTimeout(saveT); const j = JSON.stringify(data); fs.writeFileSync(DATA, j); };
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { const j = JSON.stringify(data), tmp = DATA + '.tmp'; fs.writeFileSync(tmp, j); fs.renameSync(tmp, DATA); if (global.__dbSave) global.__dbSave(j); }, global.__dbSave ? 1500 : 600); }
 persist();
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -53,6 +55,16 @@ function findByName(sc, name) { name = String(name || '').trim().toLowerCase(); 
 // ---------- homework ----------
 function seeded(seed) { let s = seed >>> 0 || 1; return () => (s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
 const liveEvent = sc => sc.event && sc.event.ends > Date.now() ? sc.event : null;
+const TOPICS = {}; for (const y of YEARS) for (const t of y.topics) TOPICS[t.id] = { n: t.n, year: y.name };
+function progressOf(st) {
+  const s = st.save || {}, stats = s.stats || {}, days = stats.days || {}, today = dayKey(new Date());
+  const ws = sockets.get(st.sid), online = !!ws && ws.readyState === 1;
+  const week = []; for (let i = 6; i >= 0; i--) { const k = dayKey(new Date(Date.now() - i * 864e5)); week.push({ day: k, q: (days[k] || [0, 0])[0], right: (days[k] || [0, 0])[1] }); }
+  const tot = Object.values(days).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]);
+  const topics = Object.entries(s.mastery || {}).map(([id, m]) => { const h = String(m.h || ''); const acc = h.length ? [...h].filter(c => c === '1').length / h.length : null; return { id, name: (TOPICS[id] || {}).n || id, year: (TOPICS[id] || {}).year || '', tries: h.length, acc }; }).filter(t => t.tries).sort((a, b) => (a.acc ?? 1) - (b.acc ?? 1));
+  return { online, answered: stats.answered || 0, correct: stats.correct || 0, accuracy: tot[0] ? Math.round(tot[1] / tot[0] * 100) : null, today: (days[today] || [0, 0])[0], week, topics, streak: (s.streak || {}).n || 0, xp: s.xp || 0, rounds: stats.rounds || 0, hwDoneCount: Object.keys(st.hwDone || {}).length };
+}
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const YEAR_IDS = YEARS.map(y => y.id);
 const validYear = y => YEAR_IDS.includes(String(y)) ? String(y) : null;
 function todayHomework(sc, st) {
@@ -70,7 +82,7 @@ function todayHomework(sc, st) {
 function studentView(sc, st) {
   const hw = todayHomework(sc, st), save = st.save || {};
   return { sid: st.sid, name: st.name, passcode: st.passcode, year: st.year || null, coins: (save.coins || 0) + st.pending.reduce((a, p) => a + p.amount, 0), level: save.lvl || 1, pets: (save.pets || []).length,
-    hwDone: hw ? !!st.hwDone[hw.key] : null, hwScore: hw && st.hwDone[hw.key] ? st.hwDone[hw.key] : null, lastSeen: st.lastSeen || null };
+    hwDone: hw ? !!st.hwDone[hw.key] : null, hwScore: hw && st.hwDone[hw.key] ? st.hwDone[hw.key] : null, lastSeen: st.lastSeen || null, ...progressOf(st) };
 }
 // ---------- http helpers ----------
 function send(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
@@ -79,6 +91,7 @@ const clean = s => String(s || '').replace(/[<>]/g, '').trim();
 const HTML = fs.existsSync(path.join(DIR, 'public', 'index.html')) ? path.join(DIR, 'public', 'index.html') : path.join(DIR, 'index.html');
 // ---------- routes ----------
 const routes = {
+  'GET /api/health': async () => ({ ok: true, database: global.__dbStatus || 'not using a database (DATABASE_URL not set!)', students: Object.values(data.schools).reduce((n, sc) => n + Object.keys(sc.students).length, 0), upSince: new Date(Date.now() - process.uptime() * 1000).toISOString() }),
   'GET /api/ping': async () => ({ ok: true, school: true }),
   // ---- admin: start or stop events for a school ----
   'POST /api/admin/login': async (req, b) => {
@@ -444,7 +457,7 @@ function duelEnd(d, why, loserLeft) {
   setTimeout(() => duels.delete(d.id), 5000);
 }
 function duelMsg(ws, s, sc, st, msg) {
-  if (msg.t === 'hello') { ws.sp = Math.max(0, Math.min(199, Number(msg.sp) || 0)); return true; }
+  if (msg.t === 'hello') { ws.sp = Math.max(0, Math.min(199, Number(msg.sp) || 0)); st.lastSeen = Date.now(); return true; }
   if (msg.t === 'who') { ws.send(JSON.stringify({ t: 'who', list: onlineList(sc, s.sid), wagers: WAGERS })); return true; }
   if (msg.t === 'challenge') {
     const to = sc.students[msg.to], wager = WAGERS.includes(Number(msg.wager)) ? Number(msg.wager) : 100;
