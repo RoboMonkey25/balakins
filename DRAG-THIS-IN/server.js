@@ -191,6 +191,9 @@ const server = http.createServer(async (req, res) => {
     try { const b = req.method === 'GET' ? {} : await body(req); const out = await fn(req, b, s); return Array.isArray(out) ? send(res, out[0], out[1]) : send(res, 200, out); }
     catch (e) { console.error(e); return send(res, 500, { error: 'Server error' }); }
   }
+  // help search engines find the site
+  if (url.pathname === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://' + req.headers.host + '/sitemap.xml\n'); }
+  if (url.pathname === '/sitemap.xml') { res.writeHead(200, { 'Content-Type': 'application/xml' }); return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://' + req.headers.host + '/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url></urlset>'); }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     const html = fs.readFileSync(HTML, 'utf8').replace('<head>', '<head><script>window.SCHOOL_MODE=1;document.documentElement.classList.add("sm")</script>');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(html);
